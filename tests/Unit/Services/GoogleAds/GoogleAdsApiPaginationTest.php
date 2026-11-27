@@ -100,6 +100,15 @@ class GoogleAdsApiPaginationTest extends TestCase
         $this->assertEquals(['101', '102'], array_column(array_column($results['results'], 'campaign'), 'id'));
     }
 
+    public function testStrictDiscoveryRejectsRepeatedPageToken(): void
+    {
+        $page = json_encode(['results' => [['customerClient' => ['id' => '1']]], 'nextPageToken' => 'same']);
+        $client = $this->createClientWithMockResponses([new Response(200, [], $page), new Response(200, [], $page)]);
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('pagination did not advance');
+        $client->getCustomerClients('1234567890', includeDescendants: true);
+    }
+
     public function testSearchAllAndProcessBatches(): void
     {
         $page1 = json_encode([

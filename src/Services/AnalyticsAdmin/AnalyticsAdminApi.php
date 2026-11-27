@@ -60,11 +60,12 @@ class AnalyticsAdminApi extends GoogleApi
      * @throws GuzzleException
      * @link https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/accountSummaries/list
      */
-    public function listAccountSummaries(): array
+    public function listAccountSummaries(?string $pageToken = null): array
     {
         $response = $this->performRequest(
             method: "GET",
-            endpoint: "accountSummaries"
+            endpoint: "accountSummaries",
+            query: $pageToken !== null ? ['pageToken' => $pageToken] : []
         );
         return json_decode($response->getBody()->getContents(), true);
     }
@@ -77,20 +78,35 @@ class AnalyticsAdminApi extends GoogleApi
      */
     public function getProperties(): array
     {
-        $summaries = $this->listAccountSummaries();
         $properties = [];
-        
-        if (!empty($summaries['accountSummaries'])) {
-            foreach ($summaries['accountSummaries'] as $accountSummary) {
-                if (!empty($accountSummary['propertySummaries'])) {
-                    foreach ($accountSummary['propertySummaries'] as $propertySummary) {
-                        $propertySummary['account'] = $accountSummary['account'];
-                        $propertySummary['accountDisplayName'] = $accountSummary['displayName'];
-                        $properties[] = $propertySummary;
+        $token = null;
+        $seenTokens = [];
+        do {
+            $summaries = $this->listAccountSummaries($token);
+            if (isset($summaries['accountSummaries']) && !is_array($summaries['accountSummaries'])) {
+                throw new \RuntimeException('Property discovery returned an incomplete account list.');
+            }
+            foreach ($summaries['accountSummaries'] ?? [] as $accountSummary) {
+                if (!is_array($accountSummary) || (isset($accountSummary['propertySummaries']) && !is_array($accountSummary['propertySummaries']))) {
+                    throw new \RuntimeException('Property discovery returned an incomplete account.');
+                }
+                foreach ($accountSummary['propertySummaries'] ?? [] as $propertySummary) {
+                    if (!is_array($propertySummary) || empty($propertySummary['property'])) {
+                        throw new \RuntimeException('Property discovery returned an incomplete property.');
                     }
+                    $propertySummary['account'] = $accountSummary['account'] ?? null;
+                    $propertySummary['accountDisplayName'] = $accountSummary['displayName'] ?? null;
+                    $properties[] = $propertySummary;
                 }
             }
-        }
+            $token = $summaries['nextPageToken'] ?? null;
+            if ($token !== null && $token !== '') {
+                if (!is_string($token) || isset($seenTokens[$token])) {
+                    throw new \RuntimeException('Property discovery pagination did not advance.');
+                }
+                $seenTokens[$token] = true;
+            }
+        } while ($token !== null && $token !== '');
         
         return $properties;
     }

@@ -184,7 +184,7 @@ class GoogleAdsApi extends GoogleApi
      * @return array
      * @throws GuzzleException
      */
-    public function searchAll(string $customerId, string $query, ?int $pageSize = null, ?callable $shouldContinue = null): array
+    public function searchAll(string $customerId, string $query, ?int $pageSize = null, ?callable $shouldContinue = null, bool $strictPagination = false): array
     {
         $results = [];
         $nextPageToken = null;
@@ -204,6 +204,7 @@ class GoogleAdsApi extends GoogleApi
             }
 
             if (!$this->updatePaginationQuery($payload, $nextPageToken, $prevPageToken)) {
+                if ($strictPagination) throw new \RuntimeException('Google Ads pagination did not advance.');
                 break;
             }
 
@@ -214,6 +215,9 @@ class GoogleAdsApi extends GoogleApi
             );
 
             $data = json_decode($response->getBody()->getContents(), true);
+            if ($strictPagination && (!is_array($data) || (isset($data['results']) && !is_array($data['results'])))) {
+                throw new \RuntimeException('Google Ads returned an incomplete result page.');
+            }
             if (!empty($data['results'])) {
                 $results = array_merge($results, $data['results']);
             }
@@ -378,10 +382,11 @@ class GoogleAdsApi extends GoogleApi
      * @return array
      * @throws GuzzleException
      */
-    public function getCustomerClients(string $customerId): array
+    public function getCustomerClients(string $customerId, bool $includeDescendants = false): array
     {
-        $query = "SELECT customer_client.client_customer, customer_client.hidden, customer_client.level, customer_client.time_zone, customer_client.test_account, customer_client.descriptive_name, customer_client.currency_code, customer_client.id, customer_client.manager FROM customer_client WHERE customer_client.level <= 1";
-        return $this->searchAll($customerId, $query);
+        $query = "SELECT customer_client.client_customer, customer_client.hidden, customer_client.level, customer_client.time_zone, customer_client.test_account, customer_client.descriptive_name, customer_client.currency_code, customer_client.id, customer_client.manager FROM customer_client";
+        if (!$includeDescendants) $query .= " WHERE customer_client.level <= 1";
+        return $this->searchAll($customerId, $query, strictPagination: $includeDescendants);
     }
 
     /**
