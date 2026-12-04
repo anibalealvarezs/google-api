@@ -782,7 +782,7 @@ class GoogleAdsApi extends GoogleApi
             startDate: $startDate,
             endDate: $endDate,
             metrics: $metrics,
-            segments: ['segments.date'],
+            segments: [],
             where: $effectiveWhere
         );
     }
