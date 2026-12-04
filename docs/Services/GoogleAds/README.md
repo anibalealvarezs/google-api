@@ -21,10 +21,10 @@
 | `getConversionActionMetrics($customerId, $startDate, $endDate, ...)` | `campaign` | Segmented by `segments.conversion_action_name` and `segments.conversion_action_category`; requests conversion metrics (`metrics.conversions`, `metrics.conversions_value`) only. |
 | `getGeographicMetrics($customerId, $startDate, $endDate, ..., $includeRegion = false, $includeCity = false)` | `geographic_view` | Country-level geographic performance (`geographic_view.country_criterion_id`, `geographic_view.location_type`), with opt-in `segments.geo_target_region` and `segments.geo_target_city`. |
 | `resolveGeoTargetConstants($customerId, array $resourceNames)` | `geo_target_constant` | Batch resolves `geoTargetConstants/{id}` resource names (in chunks of 100) to canonical name, country code, and target type. |
-| `getCampaignSearchTermInsights($customerId, $startDate, $endDate, ...)` | `campaign_search_term_insight` | PMax search term insight categories (`category_label`) with `clicks`, `impressions`, `conversions`, and `conversions_value` (no `cost_micros`). |
+| `getCampaignSearchTermInsights($customerId, $startDate, $endDate, $metrics = [...], $where = '', $campaignId = null)` | `campaign_search_term_insight` | PMax search term insight categories (`category_label`) with `clicks`, `impressions`, `conversions`, and `conversions_value` (no `cost_micros`). In v26, requires filtering by a single `campaign_search_term_insight.campaign_id` in `WHERE` and omits `segments.date` from `SELECT` (date range is applied in `WHERE`). |
 | `getAssetGroups($customerId, ...)` | `asset_group` | Lists Performance Max asset groups (entity metadata, once per account sync). |
-| `getAssetGroupAssets($customerId, ...)` | `asset_group_asset` | Lists Performance Max creative assets (`field_type`, `performance_label`, asset metadata) without `segments.date`. |
-| `getAssetGroupAssetMetrics($customerId, $startDate, $endDate, ...)` | `asset_group_asset` | Daily performance metrics (`segments.date`, `impressions`, `clicks`, `conversions`, `conversions_value`) per asset group asset. |
+| `getAssetGroupAssets($customerId, ...)` | `asset_group_asset` | Lists Performance Max creative assets (`field_type`, `status`, asset metadata) without `segments.date` (`asset_group_asset.performance_label` was removed in v26). |
+| `getAssetGroupAssetMetrics($customerId, $startDate, $endDate, ...)` | `asset_group_asset` | Daily performance metrics (`segments.date`, `impressions`, `clicks`, `conversions`, `conversions_value`) per asset group asset (`field_type`, `status`). |
 
 ## Testing
 
