@@ -483,6 +483,10 @@ class GoogleAdsApi extends GoogleApi
             'ad_group', 'adset' => 'ad_group',
             'ad', 'creative' => 'ad_group_ad',
             'search_term', 'query' => 'search_term_view',
+            'pmax_placement', 'performance_max_placement' => 'performance_max_placement_view',
+            'geographic', 'geo' => 'geographic_view',
+            'pmax_search_insight' => 'campaign_search_term_insight',
+            'pmax_asset' => 'asset_group_asset',
             default => 'customer',
         };
 
@@ -491,6 +495,36 @@ class GoogleAdsApi extends GoogleApi
             'ad_group', 'adset' => ['campaign.id', 'ad_group.id', 'ad_group.name', 'campaign.advertising_channel_type'],
             'ad', 'creative' => ['campaign.id', 'ad_group.id', 'ad_group_ad.ad.id', 'ad_group_ad.ad.name', 'campaign.advertising_channel_type'],
             'search_term', 'query' => ['campaign.id', 'campaign.name', 'ad_group.id', 'ad_group.name', 'search_term_view.search_term', 'search_term_view.status'],
+            'pmax_placement', 'performance_max_placement' => [
+                'campaign.id',
+                'campaign.name',
+                'performance_max_placement_view.display_name',
+                'performance_max_placement_view.placement',
+                'performance_max_placement_view.placement_type',
+                'performance_max_placement_view.target_url',
+            ],
+            'geographic', 'geo' => [
+                'campaign.id',
+                'campaign.name',
+                'geographic_view.country_criterion_id',
+                'geographic_view.location_type',
+            ],
+            'pmax_search_insight' => [
+                'campaign.id',
+                'campaign_search_term_insight.id',
+                'campaign_search_term_insight.category_label',
+            ],
+            'pmax_asset' => [
+                'campaign.id',
+                'asset_group.id',
+                'asset_group.name',
+                'asset_group_asset.field_type',
+                'asset_group_asset.performance_label',
+                'asset_group_asset.status',
+                'asset.id',
+                'asset.name',
+                'asset.type',
+            ],
             default => ['customer.id', 'customer.descriptive_name'],
         };
 
@@ -534,6 +568,283 @@ class GoogleAdsApi extends GoogleApi
             endDate: $endDate,
             metrics: $metrics,
             segments: $segments,
+            where: $where
+        );
+    }
+
+    /**
+     * Retrieve Performance Max placement view impressions.
+     *
+     * Note: performance_max_placement_view exposes metrics.impressions only in Google Ads API.
+     * In Google Ads API v26, segments.ad_network_type is also selectable on this resource if passed in $segments.
+     *
+     * @param string $customerId
+     * @param string $startDate
+     * @param string $endDate
+     * @param array $metrics
+     * @param array $segments
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getPerformanceMaxPlacements(
+        string $customerId,
+        string $startDate,
+        string $endDate,
+        array $metrics = ['metrics.impressions'],
+        array $segments = ['segments.date'],
+        string $where = ""
+    ): array {
+        return $this->getMetricsForLevel(
+            customerId: $customerId,
+            level: 'pmax_placement',
+            startDate: $startDate,
+            endDate: $endDate,
+            metrics: $metrics,
+            segments: $segments,
+            where: $where
+        );
+    }
+
+    /**
+     * Retrieve conversion metrics segmented by conversion action name and category.
+     *
+     * Note: Compatibility with non-conversion metrics depends on the FROM resource and
+     * field combination in Google Ads API v26 (ADS-05). Defaults request verified conversion metrics.
+     *
+     * @param string $customerId
+     * @param string $startDate
+     * @param string $endDate
+     * @param string $level 'campaign' | 'ad_group'
+     * @param array $metrics
+     * @param array $segments
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getConversionActionMetrics(
+        string $customerId,
+        string $startDate,
+        string $endDate,
+        string $level = 'campaign',
+        array $metrics = ['metrics.conversions', 'metrics.conversions_value'],
+        array $segments = ['segments.date', 'segments.conversion_action_name', 'segments.conversion_action_category'],
+        string $where = ""
+    ): array {
+        return $this->getMetricsForLevel(
+            customerId: $customerId,
+            level: $level,
+            startDate: $startDate,
+            endDate: $endDate,
+            metrics: $metrics,
+            segments: $segments,
+            where: $where
+        );
+    }
+
+    /**
+     * Retrieve geographic performance metrics from geographic_view.
+     *
+     * geographic_view always includes country_criterion_id and location_type
+     * (LOCATION_OF_PRESENCE / AREA_OF_INTEREST). Finer segments (region/city)
+     * are opt-in and only requested when explicitly enabled.
+     *
+     * @param string $customerId
+     * @param string $startDate
+     * @param string $endDate
+     * @param array $metrics
+     * @param array $segments
+     * @param bool $includeRegion
+     * @param bool $includeCity
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getGeographicMetrics(
+        string $customerId,
+        string $startDate,
+        string $endDate,
+        array $metrics = ['metrics.cost_micros', 'metrics.impressions', 'metrics.clicks', 'metrics.conversions', 'metrics.conversions_value'],
+        array $segments = ['segments.date'],
+        bool $includeRegion = false,
+        bool $includeCity = false,
+        string $where = ""
+    ): array {
+        if ($includeRegion && !in_array('segments.geo_target_region', $segments, true)) {
+            $segments[] = 'segments.geo_target_region';
+        }
+        if ($includeCity && !in_array('segments.geo_target_city', $segments, true)) {
+            $segments[] = 'segments.geo_target_city';
+        }
+
+        return $this->getMetricsForLevel(
+            customerId: $customerId,
+            level: 'geographic',
+            startDate: $startDate,
+            endDate: $endDate,
+            metrics: $metrics,
+            segments: $segments,
+            where: $where
+        );
+    }
+
+    /**
+     * Resolve geoTargetConstants/{id} or numeric criterion IDs via geo_target_constant.
+     *
+     * @param string $customerId
+     * @param array<int, string|int> $resourceNamesOrIds
+     * @return array<string, array{id: string, resource_name: string, name: string, canonical_name: string, country_code: string, target_type: string}>
+     * @throws GuzzleException
+     */
+    public function resolveGeoTargetConstants(string $customerId, array $resourceNamesOrIds): array
+    {
+        $normalizedNames = [];
+        foreach ($resourceNamesOrIds as $raw) {
+            $val = trim((string)$raw);
+            if ($val === '') {
+                continue;
+            }
+            if (ctype_digit($val)) {
+                $val = "geoTargetConstants/{$val}";
+            } elseif (!str_starts_with($val, 'geoTargetConstants/')) {
+                continue;
+            }
+            $normalizedNames[$val] = true;
+        }
+
+        $uniqueNames = array_keys($normalizedNames);
+        if ($uniqueNames === []) {
+            return [];
+        }
+
+        $resolved = [];
+        foreach (array_chunk($uniqueNames, 100) as $chunk) {
+            $quoted = implode(', ', array_map(static fn (string $rn): string => "'" . str_replace("'", "\\'", $rn) . "'", $chunk));
+            $query = "SELECT geo_target_constant.id, geo_target_constant.resource_name, geo_target_constant.name, geo_target_constant.canonical_name, geo_target_constant.country_code, geo_target_constant.target_type FROM geo_target_constant WHERE geo_target_constant.resource_name IN ({$quoted})";
+            $response = $this->searchAll($customerId, $query);
+            foreach ($response['results'] ?? [] as $row) {
+                $gtc = $row['geoTargetConstant'] ?? $row['geo_target_constant'] ?? [];
+                $id = (string)($gtc['id'] ?? '');
+                $resourceName = (string)($gtc['resourceName'] ?? $gtc['resource_name'] ?? ($id !== '' ? "geoTargetConstants/{$id}" : ''));
+                if ($resourceName === '') {
+                    continue;
+                }
+                $entry = [
+                    'id'             => $id,
+                    'resource_name'  => $resourceName,
+                    'name'           => (string)($gtc['name'] ?? ''),
+                    'canonical_name' => (string)($gtc['canonicalName'] ?? $gtc['canonical_name'] ?? ''),
+                    'country_code'   => strtoupper((string)($gtc['countryCode'] ?? $gtc['country_code'] ?? '')),
+                    'target_type'    => (string)($gtc['targetType'] ?? $gtc['target_type'] ?? ''),
+                ];
+                $resolved[$resourceName] = $entry;
+                if ($id !== '') {
+                    $resolved[$id] = $entry;
+                }
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Retrieve Performance Max search term insight categories (campaign_search_term_insight).
+     *
+     * Note: campaign_search_term_insight does not expose metrics.cost_micros (ADS-07).
+     *
+     * @param string $customerId
+     * @param string $startDate
+     * @param string $endDate
+     * @param array $metrics
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getCampaignSearchTermInsights(
+        string $customerId,
+        string $startDate,
+        string $endDate,
+        array $metrics = ['metrics.clicks', 'metrics.impressions', 'metrics.conversions', 'metrics.conversions_value'],
+        string $where = ""
+    ): array {
+        return $this->getMetricsForLevel(
+            customerId: $customerId,
+            level: 'pmax_search_insight',
+            startDate: $startDate,
+            endDate: $endDate,
+            metrics: $metrics,
+            segments: ['segments.date'],
+            where: $where
+        );
+    }
+
+    /**
+     * Retrieve Performance Max asset groups (distinct from ad_group).
+     *
+     * @param string $customerId
+     * @param string $fields
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getAssetGroups(
+        string $customerId,
+        string $fields = "asset_group.id, asset_group.name, asset_group.status, asset_group.ad_strength, campaign.id",
+        string $where = ""
+    ): array {
+        $query = "SELECT {$fields} FROM asset_group";
+        if ($where !== '') {
+            $query .= " WHERE {$where}";
+        }
+        return $this->searchAll($customerId, $query);
+    }
+
+    /**
+     * Retrieve Performance Max asset group assets (field_type, performance_label, asset metadata).
+     *
+     * @param string $customerId
+     * @param string $fields
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getAssetGroupAssets(
+        string $customerId,
+        string $fields = "asset_group.id, asset_group.name, campaign.id, asset_group_asset.field_type, asset_group_asset.performance_label, asset_group_asset.status, asset.id, asset.name, asset.type",
+        string $where = ""
+    ): array {
+        $query = "SELECT {$fields} FROM asset_group_asset";
+        if ($where !== '') {
+            $query .= " WHERE {$where}";
+        }
+        return $this->searchAll($customerId, $query);
+    }
+
+    /**
+     * Retrieve Performance Max asset_group_asset performance metrics segmented by segments.date.
+     *
+     * @param string $customerId
+     * @param string $startDate
+     * @param string $endDate
+     * @param array $metrics
+     * @param string $where
+     * @return array
+     * @throws GuzzleException
+     */
+    public function getAssetGroupAssetMetrics(
+        string $customerId,
+        string $startDate,
+        string $endDate,
+        array $metrics = ['metrics.impressions', 'metrics.clicks', 'metrics.conversions', 'metrics.conversions_value'],
+        string $where = ""
+    ): array {
+        return $this->getMetricsForLevel(
+            customerId: $customerId,
+            level: 'pmax_asset',
+            startDate: $startDate,
+            endDate: $endDate,
+            metrics: $metrics,
+            segments: ['segments.date'],
             where: $where
         );
     }

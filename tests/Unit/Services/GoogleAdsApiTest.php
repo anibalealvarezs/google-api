@@ -354,4 +354,218 @@ class GoogleAdsApiTest extends TestCase
 
         $this->assertEquals($responseData, $result);
     }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetPerformanceMaxPlacementsBuildsExpectedGaql(): void
+    {
+        $responseData = [
+            'results' => [
+                [
+                    'campaign' => ['id' => '999', 'name' => 'PMax Main'],
+                    'performanceMaxPlacementView' => [
+                        'displayName' => 'YouTube',
+                        'placement' => 'youtube.com',
+                        'placementType' => 'YOUTUBE_VIDEO',
+                        'targetUrl' => 'https://youtube.com',
+                    ],
+                    'segments' => ['date' => '2026-11-01'],
+                    'metrics' => ['impressions' => '420'],
+                ],
+            ],
+        ];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => 'abc'])),
+            new Response(200, [], json_encode($responseData)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new GoogleAdsApi($this->redirectUrl, $this->clientId, $this->clientSecret, $this->refreshToken, $this->userId, $this->developerToken, guzzleClient: $guzzle);
+        $result = $client->getPerformanceMaxPlacements($this->customerId, '2026-11-01', '2026-11-07');
+
+        $this->assertEquals($responseData, $result);
+        $payload = json_decode((string)$mock->getLastRequest()->getBody(), true);
+        $query = $payload['query'] ?? '';
+        $this->assertStringContainsString('FROM performance_max_placement_view', $query);
+        $this->assertStringContainsString('performance_max_placement_view.placement', $query);
+        $this->assertStringContainsString('performance_max_placement_view.placement_type', $query);
+        $this->assertStringContainsString('performance_max_placement_view.display_name', $query);
+        $this->assertStringContainsString('performance_max_placement_view.target_url', $query);
+        $this->assertStringContainsString('metrics.impressions', $query);
+        $this->assertStringContainsString("segments.date >= '2026-11-01' AND segments.date <= '2026-11-07'", $query);
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetMetricsForLevelSupportsAdNetworkTypeAndHourSegments(): void
+    {
+        $responseData = ['results' => []];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => 'abc'])),
+            new Response(200, [], json_encode($responseData)),
+            new Response(200, [], json_encode($responseData)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new GoogleAdsApi($this->redirectUrl, $this->clientId, $this->clientSecret, $this->refreshToken, $this->userId, $this->developerToken, guzzleClient: $guzzle);
+
+        $client->getMetricsForLevel(
+            customerId: $this->customerId,
+            level: 'campaign',
+            startDate: '2026-11-01',
+            endDate: '2026-11-02',
+            metrics: ['metrics.cost_micros', 'metrics.clicks'],
+            segments: ['segments.date', 'segments.device', 'segments.ad_network_type'],
+            where: "campaign.advertising_channel_type = 'PERFORMANCE_MAX'"
+        );
+        $pmaxQuery = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('segments.ad_network_type', $pmaxQuery);
+        $this->assertStringContainsString("campaign.advertising_channel_type = 'PERFORMANCE_MAX'", $pmaxQuery);
+
+        $client->getMetricsForLevel(
+            customerId: $this->customerId,
+            level: 'campaign',
+            startDate: '2026-11-01',
+            endDate: '2026-11-02',
+            metrics: ['metrics.cost_micros'],
+            segments: ['segments.date', 'segments.hour']
+        );
+        $hourQuery = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('segments.hour', $hourQuery);
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetConversionActionMetricsBuildsExpectedGaql(): void
+    {
+        $responseData = [
+            'results' => [
+                [
+                    'campaign' => ['id' => '999', 'advertisingChannelType' => 'PERFORMANCE_MAX'],
+                    'segments' => [
+                        'date' => '2026-11-01',
+                        'conversionActionName' => 'Phone Call Lead',
+                        'conversionActionCategory' => 'PHONE_CALL_LEAD',
+                    ],
+                    'metrics' => ['conversions' => '4', 'conversionsValue' => '200'],
+                ],
+            ],
+        ];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => 'abc'])),
+            new Response(200, [], json_encode($responseData)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new GoogleAdsApi($this->redirectUrl, $this->clientId, $this->clientSecret, $this->refreshToken, $this->userId, $this->developerToken, guzzleClient: $guzzle);
+        $result = $client->getConversionActionMetrics($this->customerId, '2026-11-01', '2026-11-07');
+
+        $this->assertEquals($responseData, $result);
+        $query = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM campaign', $query);
+        $this->assertStringContainsString('segments.conversion_action_name', $query);
+        $this->assertStringContainsString('segments.conversion_action_category', $query);
+        $this->assertStringContainsString('metrics.conversions', $query);
+        $this->assertStringContainsString('metrics.conversions_value', $query);
+        $this->assertStringNotContainsString('metrics.cost_micros', $query);
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetGeographicMetricsAndResolveGeoTargetConstants(): void
+    {
+        $geoMetricsResponse = [
+            'results' => [
+                [
+                    'campaign' => ['id' => '999', 'name' => 'PMax'],
+                    'geographicView' => ['countryCriterionId' => '2840', 'locationType' => 'LOCATION_OF_PRESENCE'],
+                    'segments' => ['date' => '2026-11-01'],
+                    'metrics' => ['costMicros' => '2000000', 'clicks' => '10'],
+                ],
+            ],
+        ];
+        $gtcResponse = [
+            'results' => [
+                [
+                    'geoTargetConstant' => [
+                        'id' => '2840',
+                        'resourceName' => 'geoTargetConstants/2840',
+                        'name' => 'United States',
+                        'canonicalName' => 'United States',
+                        'countryCode' => 'US',
+                        'targetType' => 'Country',
+                    ],
+                ],
+            ],
+        ];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => 'abc'])),
+            new Response(200, [], json_encode($geoMetricsResponse)),
+            new Response(200, [], json_encode($gtcResponse)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new GoogleAdsApi($this->redirectUrl, $this->clientId, $this->clientSecret, $this->refreshToken, $this->userId, $this->developerToken, guzzleClient: $guzzle);
+
+        $geoResult = $client->getGeographicMetrics($this->customerId, '2026-11-01', '2026-11-07', includeRegion: true);
+        $this->assertEquals($geoMetricsResponse, $geoResult);
+
+        $resolved = $client->resolveGeoTargetConstants($this->customerId, ['2840', 'geoTargetConstants/2840']);
+        $this->assertSame('US', $resolved['2840']['country_code'] ?? null);
+        $this->assertSame('United States', $resolved['geoTargetConstants/2840']['name'] ?? null);
+
+        $gtcQuery = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM geo_target_constant', $gtcQuery);
+        $this->assertStringContainsString("geoTargetConstants/2840", $gtcQuery);
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetCampaignSearchTermInsightsAssetGroupsAndAssets(): void
+    {
+        $insightRes = ['results' => [['campaign' => ['id' => '999'], 'campaignSearchTermInsight' => ['id' => '1', 'categoryLabel' => 'running shoes']]]];
+        $agRes = ['results' => [['campaign' => ['id' => '999'], 'assetGroup' => ['id' => '501', 'name' => 'Shoes AG', 'status' => 'ENABLED']]]];
+        $agaRes = ['results' => [['campaign' => ['id' => '999'], 'assetGroup' => ['id' => '501'], 'assetGroupAsset' => ['fieldType' => 'HEADLINE', 'performanceLabel' => 'BEST'], 'asset' => ['id' => '801', 'name' => 'Best Shoes']]]];
+        $agaMetricsRes = ['results' => [['campaign' => ['id' => '999'], 'assetGroup' => ['id' => '501'], 'assetGroupAsset' => ['fieldType' => 'HEADLINE', 'performanceLabel' => 'BEST'], 'asset' => ['id' => '801'], 'segments' => ['date' => '2026-11-01'], 'metrics' => ['impressions' => '500', 'clicks' => '20']]]];
+
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => 'abc'])),
+            new Response(200, [], json_encode($insightRes)),
+            new Response(200, [], json_encode($agRes)),
+            new Response(200, [], json_encode($agaRes)),
+            new Response(200, [], json_encode($agaMetricsRes)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+        $client = new GoogleAdsApi($this->redirectUrl, $this->clientId, $this->clientSecret, $this->refreshToken, $this->userId, $this->developerToken, guzzleClient: $guzzle);
+
+        $this->assertEquals($insightRes, $client->getCampaignSearchTermInsights($this->customerId, '2026-11-01', '2026-11-07'));
+        $q1 = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM campaign_search_term_insight', $q1);
+        $this->assertStringNotContainsString('metrics.cost_micros', $q1);
+
+        $this->assertEquals($agRes, $client->getAssetGroups($this->customerId));
+        $q2 = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM asset_group', $q2);
+
+        $this->assertEquals($agaRes, $client->getAssetGroupAssets($this->customerId));
+        $q3 = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM asset_group_asset', $q3);
+
+        $this->assertEquals($agaMetricsRes, $client->getAssetGroupAssetMetrics($this->customerId, '2026-11-01', '2026-11-07'));
+        $q4 = json_decode((string)$mock->getLastRequest()->getBody(), true)['query'] ?? '';
+        $this->assertStringContainsString('FROM asset_group_asset', $q4);
+        $this->assertStringContainsString('segments.date', $q4);
+        $this->assertStringContainsString('metrics.impressions', $q4);
+        $this->assertStringContainsString("segments.date >= '2026-11-01' AND segments.date <= '2026-11-07'", $q4);
+    }
 }
