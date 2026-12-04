@@ -519,7 +519,6 @@ class GoogleAdsApi extends GoogleApi
                 'asset_group.id',
                 'asset_group.name',
                 'asset_group_asset.field_type',
-                'asset_group_asset.performance_label',
                 'asset_group_asset.status',
                 'asset.id',
                 'asset.name',
@@ -765,8 +764,18 @@ class GoogleAdsApi extends GoogleApi
         string $startDate,
         string $endDate,
         array $metrics = ['metrics.clicks', 'metrics.impressions', 'metrics.conversions', 'metrics.conversions_value'],
-        string $where = ""
+        string $where = "",
+        ?string $campaignId = null
     ): array {
+        $effectiveWhere = trim($where);
+        if ($campaignId !== null && trim($campaignId) !== '') {
+            $cleanId = preg_replace('/[^0-9]/', '', $campaignId);
+            if ($cleanId !== '') {
+                $clause = "campaign_search_term_insight.campaign_id = {$cleanId}";
+                $effectiveWhere = $effectiveWhere !== '' ? "{$clause} AND ({$effectiveWhere})" : $clause;
+            }
+        }
+
         return $this->getMetricsForLevel(
             customerId: $customerId,
             level: 'pmax_search_insight',
@@ -774,7 +783,7 @@ class GoogleAdsApi extends GoogleApi
             endDate: $endDate,
             metrics: $metrics,
             segments: ['segments.date'],
-            where: $where
+            where: $effectiveWhere
         );
     }
 
@@ -800,7 +809,8 @@ class GoogleAdsApi extends GoogleApi
     }
 
     /**
-     * Retrieve Performance Max asset group assets (field_type, performance_label, asset metadata).
+     * Retrieve Performance Max asset group assets (field_type, status, asset metadata).
+     * Note: asset_group_asset.performance_label was removed in Google Ads API v26.
      *
      * @param string $customerId
      * @param string $fields
@@ -810,7 +820,7 @@ class GoogleAdsApi extends GoogleApi
      */
     public function getAssetGroupAssets(
         string $customerId,
-        string $fields = "asset_group.id, asset_group.name, campaign.id, asset_group_asset.field_type, asset_group_asset.performance_label, asset_group_asset.status, asset.id, asset.name, asset.type",
+        string $fields = "asset_group.id, asset_group.name, campaign.id, asset_group_asset.field_type, asset_group_asset.status, asset.id, asset.name, asset.type",
         string $where = ""
     ): array {
         $query = "SELECT {$fields} FROM asset_group_asset";
