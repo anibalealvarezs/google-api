@@ -509,6 +509,7 @@ class GoogleAdsApi extends GoogleApi
             'keyword' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.criterion_id',
@@ -520,6 +521,7 @@ class GoogleAdsApi extends GoogleApi
             'audience', 'ad_group_audience' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.criterion_id',
@@ -531,6 +533,7 @@ class GoogleAdsApi extends GoogleApi
             'campaign_audience' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'campaign_criterion.criterion_id',
                 'campaign_criterion.display_name',
                 'campaign_criterion.type',
@@ -540,6 +543,7 @@ class GoogleAdsApi extends GoogleApi
             'demographics_age', 'age_range' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.age_range.type',
@@ -547,6 +551,7 @@ class GoogleAdsApi extends GoogleApi
             'demographics_gender', 'gender' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.gender.type',
@@ -554,6 +559,7 @@ class GoogleAdsApi extends GoogleApi
             'demographics_income', 'income_range' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.income_range.type',
@@ -561,6 +567,7 @@ class GoogleAdsApi extends GoogleApi
             'demographics_parental', 'parental_status' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'ad_group_criterion.parental_status.type',
@@ -568,6 +575,7 @@ class GoogleAdsApi extends GoogleApi
             'shopping_product', 'shopping' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'segments.product_item_id',
@@ -579,11 +587,13 @@ class GoogleAdsApi extends GoogleApi
             'landing_page' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'landing_page_view.unexpanded_final_url',
             ],
             'placement', 'group_placement' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'ad_group.id',
                 'ad_group.name',
                 'group_placement_view.display_name',
@@ -594,6 +604,7 @@ class GoogleAdsApi extends GoogleApi
             'campaign_asset', 'asset' => [
                 'campaign.id',
                 'campaign.name',
+                'campaign.advertising_channel_type',
                 'campaign_asset.field_type',
                 'campaign_asset.status',
                 'asset.id',
