@@ -3,6 +3,8 @@
 namespace Tests\Unit\Services;
 
 use Anibalealvarezs\ApiSkeleton\Classes\Exceptions\ApiRequestException;
+use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\SearchScope;
+use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\SearchType;
 use Anibalealvarezs\GoogleApi\Services\SearchConsole\SearchConsoleApi;
 use Exception;
 use Faker\Factory as Faker;
@@ -657,5 +659,87 @@ class SearchConsoleApiTest extends TestCase
         $this->expectExceptionMessage('API error');
 
         $client->getSites();
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetSearchQueryResultsWithGenerativeAiScopeAndWebMultimodalType(): void
+    {
+        $responseData = ['rows' => [['keys' => ['2026-06-01', 'https://example.com/'], 'clicks' => 12, 'impressions' => 120, 'ctr' => 0.1]]];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => $this->faker->uuid])),
+            new Response(200, [], json_encode($responseData)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new SearchConsoleApi(
+            redirectUrl: $this->redirectUrl,
+            clientId: $this->clientId,
+            clientSecret: $this->clientSecret,
+            refreshToken: $this->refreshToken,
+            userId: $this->userId,
+            guzzleClient: $guzzle
+        );
+
+        $result = $client->getSearchQueryResults(
+            siteUrl: $this->siteUrl,
+            startDate: '2026-06-01',
+            endDate: '2026-06-01',
+            dimensions: ['date', 'page'],
+            type: SearchType::WEB_MULTIMODAL,
+            scope: SearchScope::GENERATIVE_AI,
+        );
+
+        $this->assertEquals($responseData, $result);
+        $requestBody = json_decode($mock->getLastRequest()->getBody()->getContents(), true);
+        $this->assertSame('webMultimodal', $requestBody['type']);
+        $this->assertSame('generativeAi', $requestBody['scope']);
+    }
+
+    /**
+     * @throws GuzzleException
+     * @throws Exception
+     */
+    public function testGetAllSearchQueryResultsForwardsScopeAndOmitsWhenNull(): void
+    {
+        $responseData = ['rows' => [['keys' => ['2026-06-01'], 'clicks' => 5, 'impressions' => 50, 'ctr' => 0.1]]];
+        $mock = new MockHandler([
+            new Response(200, [], json_encode(['access_token' => $this->faker->uuid])),
+            new Response(200, [], json_encode($responseData)),
+            new Response(200, [], json_encode($responseData)),
+        ]);
+        $guzzle = $this->createMockedGuzzleClient(mock: $mock);
+
+        $client = new SearchConsoleApi(
+            redirectUrl: $this->redirectUrl,
+            clientId: $this->clientId,
+            clientSecret: $this->clientSecret,
+            refreshToken: $this->refreshToken,
+            userId: $this->userId,
+            guzzleClient: $guzzle
+        );
+
+        $client->getAllSearchQueryResults(
+            siteUrl: $this->siteUrl,
+            startDate: '2026-06-01',
+            endDate: '2026-06-01',
+            dimensions: ['date'],
+            type: 'web',
+            scope: 'generativeAi',
+        );
+        $withScopeBody = json_decode($mock->getLastRequest()->getBody()->getContents(), true);
+        $this->assertSame('generativeAi', $withScopeBody['scope']);
+
+        $client->getAllSearchQueryResults(
+            siteUrl: $this->siteUrl,
+            startDate: '2026-06-01',
+            endDate: '2026-06-01',
+            dimensions: ['date'],
+            type: 'web',
+        );
+        $withoutScopeBody = json_decode($mock->getLastRequest()->getBody()->getContents(), true);
+        $this->assertArrayNotHasKey('scope', $withoutScopeBody);
     }
 }

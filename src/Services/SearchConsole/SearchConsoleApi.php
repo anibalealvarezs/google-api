@@ -8,6 +8,8 @@ use Anibalealvarezs\GoogleApi\Services\SearchConsole\Classes\DimensionFilterGrou
 use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\AggregationType;
 use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\DataState;
 use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\GroupType;
+use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\SearchScope;
+use Anibalealvarezs\GoogleApi\Services\SearchConsole\Enums\SearchType;
 use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
@@ -90,9 +92,10 @@ class SearchConsoleApi extends GoogleApi
      * @param int $startRow
      * @param DataState $dataState
      * @param array|null $dimensions
-     * @param string|null $type
+     * @param SearchType|string|null $type
      * @param array<int, DimensionFilterGroup|array>|null $dimensionFilterGroups
      * @param AggregationType $aggregationType
+     * @param SearchScope|string|null $scope
      * @return array
      * @throws GuzzleException
      * @throws Exception
@@ -106,9 +109,10 @@ class SearchConsoleApi extends GoogleApi
         int $startRow = 0,
         DataState $dataState = DataState::ALL,
         ?array $dimensions = null,
-        ?string $type = null,
+        SearchType|string|null $type = null,
         ?array $dimensionFilterGroups = null,
         AggregationType $aggregationType = AggregationType::AUTO,
+        SearchScope|string|null $scope = null,
     ): array {
         if (!Helpers::isValidSearchConsoleUrl($siteUrl)) {
             throw new InvalidArgumentException("Invalid site URL: " . $siteUrl . ". It must comply with either of the following formats: https://example.com or sc-domain:example.com");
@@ -124,8 +128,11 @@ class SearchConsoleApi extends GoogleApi
         if ($dimensions) {
             $request["dimensions"] = $dimensions;
         }
-        if ($type) {
-            $request["type"] = $type;
+        if ($type !== null && $type !== '') {
+            $request["type"] = $type instanceof SearchType ? $type->value : $type;
+        }
+        if ($scope !== null && $scope !== '') {
+            $request["scope"] = $scope instanceof SearchScope ? $scope->value : $scope;
         }
         if ($dimensionFilterGroups) {
             $groups = [];
@@ -164,9 +171,10 @@ class SearchConsoleApi extends GoogleApi
      * @param int $startRow
      * @param DataState $dataState
      * @param array|null $dimensions
-     * @param string|null $type
+     * @param SearchType|string|null $type
      * @param array<int, DimensionFilterGroup|array>|null $dimensionFilterGroups
      * @param AggregationType $aggregationType
+     * @param SearchScope|string|null $scope
      * @return array
      * @throws GuzzleException
      * @link https://developers.google.com/search-console/api/reference/rest/v1/searchanalytics/query
@@ -179,9 +187,10 @@ class SearchConsoleApi extends GoogleApi
         int $startRow = 0,
         DataState $dataState = DataState::ALL,
         ?array $dimensions = null,
-        ?string $type = null,
+        SearchType|string|null $type = null,
         ?array $dimensionFilterGroups = null,
         AggregationType $aggregationType = AggregationType::AUTO,
+        SearchScope|string|null $scope = null,
     ): array {
         $rows = [];
         $params = [
@@ -195,6 +204,7 @@ class SearchConsoleApi extends GoogleApi
             "type" => $type,
             "dimensionFilterGroups" => $dimensionFilterGroups,
             "aggregationType" => $aggregationType,
+            "scope" => $scope,
         ];
         do {
             // Request the spreadsheet data
@@ -219,10 +229,11 @@ class SearchConsoleApi extends GoogleApi
      * @param int $startRow
      * @param DataState $dataState
      * @param array|null $dimensions
-     * @param string|null $type
+     * @param SearchType|string|null $type
      * @param array<int, DimensionFilterGroup|array>|null $dimensionFilterGroups
      * @param AggregationType $aggregationType
      * @param callable|null $callback
+     * @param SearchScope|string|null $scope
      * @return void
      * @throws GuzzleException
      */
@@ -234,10 +245,11 @@ class SearchConsoleApi extends GoogleApi
         int $startRow = 0,
         DataState $dataState = DataState::ALL,
         ?array $dimensions = null,
-        ?string $type = null,
+        SearchType|string|null $type = null,
         ?array $dimensionFilterGroups = null,
         AggregationType $aggregationType = AggregationType::AUTO,
-        ?callable $callback = null
+        ?callable $callback = null,
+        SearchScope|string|null $scope = null,
     ): void {
         $params = [
             'siteUrl' => $siteUrl,
@@ -250,6 +262,7 @@ class SearchConsoleApi extends GoogleApi
             'type' => $type,
             'dimensionFilterGroups' => $dimensionFilterGroups,
             'aggregationType' => $aggregationType,
+            'scope' => $scope,
         ];
 
         do {
